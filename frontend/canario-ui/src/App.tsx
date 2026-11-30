@@ -1,121 +1,187 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import { api, numero, type Base, type Canario, type Organizacao } from './api'
+import { Cabecalho } from './components/Cabecalho'
+import { CardMetrica } from './components/CardMetrica'
+import { DetalheIncidente, DetalheVazio } from './components/DetalheIncidente'
+import { FeedIncidentes } from './components/FeedIncidentes'
+import { ListaBases } from './components/ListaBases'
+import { useIncidentes } from './hooks/useIncidentes'
+import { rotuloDestino } from './rotulos'
 import './App.css'
 
+const MENSAGEM_SEM_BACKEND = 'backend indisponível. O FastAPI está rodando na porta 8000?'
+
 function App() {
-  const [count, setCount] = useState(0)
+  const { incidentes, conexao, atualizar } = useIncidentes()
+
+  const [organizacoes, setOrganizacoes] = useState<Organizacao[]>([])
+  const [escolhaOrg, setEscolhaOrg] = useState<number | null>(null)
+  const [bases, setBases] = useState<Base[]>([])
+  const [canariosPorBase, setCanariosPorBase] = useState<Record<number, Canario[]>>({})
+  const [erro, setErro] = useState<string | null>(null)
+  // Incrementar força recarregar bases e canários (após plantar ou criar cópia).
+  const [versao, setVersao] = useState(0)
+
+  // Seleção do incidente: vale enquanto não chegar um incidente novo.
+  // Quando chega um, o painel pula para ele (é o momento da demo).
+  const [escolha, setEscolha] = useState<{ id: number; total: number } | null>(null)
+
+  const organizacaoId = escolhaOrg ?? organizacoes[0]?.id ?? null
+
+  useEffect(() => {
+    api
+      .listarOrganizacoes()
+      .then((orgs) => {
+        setOrganizacoes(orgs)
+        if (orgs.length === 0) setErro('nenhuma organização. Rode "python -m app.seed" no backend.')
+      })
+      .catch(() => setErro(MENSAGEM_SEM_BACKEND))
+  }, [])
+
+  // Recarrega quando muda a organização, quando plantamos/criamos algo
+  // e quando chega incidente novo (um canário passou a DISPARADO).
+  const totalIncidentes = incidentes.length
+  useEffect(() => {
+    if (organizacaoId === null) return
+    let cancelado = false
+    ;(async () => {
+      try {
+        const lista = await api.listarBases(organizacaoId)
+        const canarios = await Promise.all(lista.map((b) => api.listarCanarios(b.id)))
+        if (cancelado) return
+        setBases(lista)
+        setCanariosPorBase(Object.fromEntries(lista.map((b, i) => [b.id, canarios[i]])))
+        setErro(null)
+      } catch {
+        if (!cancelado) setErro(MENSAGEM_SEM_BACKEND)
+      }
+    })()
+    return () => {
+      cancelado = true
+    }
+  }, [organizacaoId, versao, totalIncidentes])
+
+  async function plantar(baseId: number) {
+    try {
+      await api.plantarLote(baseId, 5)
+      setVersao((v) => v + 1)
+    } catch {
+      setErro('não foi possível plantar o lote.')
+    }
+  }
+
+  async function criarCopia() {
+    if (organizacaoId === null) return
+    const destino = window.prompt('Destino da nova cópia (ex.: contabilidade):')?.trim()
+    if (!destino) return
+    const nome = window.prompt('Descrição da cópia:', `Cópia enviada para ${destino}`)?.trim()
+    try {
+      await api.criarBase({ nome: nome || destino, destino, organizacao_id: organizacaoId })
+      setVersao((v) => v + 1)
+    } catch {
+      setErro('não foi possível criar a cópia.')
+    }
+  }
+
+  // Métricas
+  const todosCanarios = Object.values(canariosPorBase).flat()
+  const ativos = todosCanarios.filter((c) => c.status === 'ATIVO').length
+  const disparados = todosCanarios.filter((c) => c.status === 'DISPARADO').length
+  const altas = incidentes.filter((i) => i.confianca === 'ALTA').length
+
+  const ultimo = incidentes.at(-1) ?? null
+  const selecionado =
+    (escolha && escolha.total === totalIncidentes
+      ? incidentes.find((i) => i.id === escolha.id)
+      : null) ?? ultimo
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="pagina">
+      <Cabecalho
+        organizacoes={organizacoes}
+        organizacaoId={organizacaoId}
+        onTrocarOrganizacao={setEscolhaOrg}
+        conexao={conexao}
+      />
+      <hr className="divisor" />
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {ultimo ? (
+        <div className="status-sistema alerta" role="alert">
+          <strong>●&nbsp;&nbsp;ALERTA / VAZAMENTO SUSPEITO</strong>
+          <span>Um canário cantou na cópia {rotuloDestino(ultimo.base.destino).toUpperCase()}.</span>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
+      ) : (
+        <div className="status-sistema">
+          <strong>●&nbsp;&nbsp;SISTEMA EM MONITORAMENTO</strong>
+          <span>Tudo em silêncio. Nenhum canário cantou.</span>
         </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <div className="metricas">
+        <CardMetrica
+          rotulo="CÓPIAS MONITORADAS"
+          valor={numero(bases.length)}
+          nota={bases.map((b) => rotuloDestino(b.destino)).join(' / ') || 'nenhuma cópia ainda'}
+        />
+        <CardMetrica
+          rotulo="CANÁRIOS PLANTADOS"
+          valor={numero(todosCanarios.length)}
+          nota="total de registros-isca"
+        />
+        <CardMetrica
+          rotulo="CANÁRIOS ATIVOS"
+          valor={numero(ativos)}
+          nota={
+            disparados === 0
+              ? 'nenhum canário disparado'
+              : `${numero(disparados)} ${disparados === 1 ? 'canário disparado' : 'canários disparados'}`
+          }
+        />
+        <CardMetrica
+          rotulo="INCIDENTES"
+          valor={numero(incidentes.length)}
+          nota={
+            incidentes.length === 0
+              ? 'sem sinais de vazamento'
+              : altas > 0
+                ? `${numero(altas)} com confiança alta`
+                : 'confiança média ou baixa'
+          }
+        />
+      </div>
+
+      <div className="corpo">
+        <ListaBases
+          bases={bases}
+          canariosPorBase={canariosPorBase}
+          erro={erro}
+          onPlantar={plantar}
+          onCriarCopia={criarCopia}
+        />
+        <div className="coluna-direita">
+          <FeedIncidentes
+            incidentes={incidentes}
+            selecionadoId={selecionado?.id ?? null}
+            onSelecionar={(id) => setEscolha({ id, total: totalIncidentes })}
+            conexao={conexao}
+          />
+          {selecionado ? (
+            <DetalheIncidente
+              key={selecionado.id}
+              incidente={selecionado}
+              onAtualizado={atualizar}
+            />
+          ) : (
+            <DetalheVazio />
+          )}
+        </div>
+      </div>
+
+      <footer className="rodape">
+        <span>CANÁRIO / PROTÓTIPO DE DEMONSTRAÇÃO</span>
+        <span>Dados fictícios · Hack Brasil 2026</span>
+      </footer>
+    </div>
   )
 }
 
