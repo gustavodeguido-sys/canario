@@ -10,6 +10,12 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from app import models  # noqa: F401  registra as tabelas no metadata
 from app.models import Base, Organizacao
+from app.config import settings
+from app.db import get_session
+
+from fastapi.testclient import TestClient
+from app.main import app
+
 
 
 @pytest.fixture
@@ -41,3 +47,15 @@ def base(session: Session) -> Base:
     session.commit()
     session.refresh(base)
     return base
+
+SEGREDO_TESTE = "segredo-de-teste"
+
+
+@pytest.fixture
+def client(session, monkeypatch):
+    # A rota passa a usar a MESMA session do teste (banco em memória), e o
+    # segredo do webhook vira um valor conhecido só durante este teste.
+    app.dependency_overrides[get_session] = lambda: session
+    monkeypatch.setattr(settings, "webhook_segredo", SEGREDO_TESTE)
+    yield TestClient(app)
+    app.dependency_overrides.clear()

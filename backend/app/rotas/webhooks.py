@@ -14,11 +14,13 @@ router = APIRouter(prefix="/webhooks", tags=["sensores"])
 def receber_email(
     evento: EmailRecebido,
     session: SessionDep,
-    x_canario_segredo: Annotated[str, Header()],
+    x_canario_segredo: Annotated[str | None, Header()] = None,
 ):
     esperado = settings.webhook_segredo
-    if not esperado or not secrets.compare_digest(x_canario_segredo.encode(),
-     esperado.encode()):
+    # Header ausente cai aqui também: 401, e não 422 (que exporia o schema).
+    if not esperado or not x_canario_segredo or not secrets.compare_digest(
+        x_canario_segredo.encode(), esperado.encode()
+    ):
         raise HTTPException(status_code=401, detail="Segredo inválido")
     correlacao.processar_email(session, evento)
     return {"recebido": True}
