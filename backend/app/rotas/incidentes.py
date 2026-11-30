@@ -42,6 +42,9 @@ async def stream_incidentes(
     """
     ultimo_id = last_event_id if last_event_id is not None else desde
     ciclos_sem_novidade = 0
+    # Os headers só saem no primeiro yield. Sem isto, com zero incidentes o
+    # navegador ficaria "conectando" até o primeiro ping (~15 s).
+    yield ServerSentEvent(comment="conectado")
     while True:
         # A consulta é síncrona: roda numa thread para não travar o event loop.
         novos = await run_in_threadpool(_buscar_novos, ultimo_id)

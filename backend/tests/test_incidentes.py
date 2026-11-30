@@ -100,12 +100,15 @@ def test_stream_envia_incidente_existente(session, base, monkeypatch):
 
     async def primeiro_evento():
         gerador = rota_incidentes.stream_incidentes(desde=0, last_event_id=None)
+        abertura = await anext(gerador)
         evento = await anext(gerador)
         await gerador.aclose()
-        return evento
+        return abertura, evento
 
-    evento = asyncio.run(primeiro_evento())
+    abertura, evento = asyncio.run(primeiro_evento())
 
+    # O primeiro item é só um comentário para o navegador abrir a conexão na hora.
+    assert abertura.comment == "conectado"
     assert evento.event == "incidente"
     assert evento.id == str(incidente.id)
     assert evento.data.confianca == Confianca.ALTA
