@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     dominio_isca: str = "seudominio.dev"
     webhook_segredo: str = ""
     llm_api_key: str = ""
+    llm_modelo: str = "claude-opus-5-5"
     cors_origins: list[str] = ["http://localhost:5173"]
 
 settings = Settings()

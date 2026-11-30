@@ -54,6 +54,8 @@ class Incidente(SQLModel, table=True):
     janela_fim: datetime  # recebido_em do primeiro Evento
     confianca: Confianca
     aberto_em: datetime = Field(default_factory=agora)
-
-
-    
+    # Preenchidos pelo classificador (LLM) quando alguém pede a análise.
+    tipo_golpe: str | None = None
+    explicacao_golpe: str | None = None
+    aviso_clientes: str | None = None
+    rascunho_anpd: str | None = None
