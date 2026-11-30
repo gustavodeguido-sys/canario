@@ -321,6 +321,15 @@
   overflow-wrap: anywhere;
 }
 
+.link-isca {
+  color: var(--ambar);
+}
+
+.link-isca:hover,
+.link-isca:focus-visible {
+  color: var(--verde);
+}
+
 .sensor {
   font-size: 13px;
 }

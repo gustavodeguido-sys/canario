@@ -1,0 +1,41 @@
+# Blueprint do Render: cria a API (FastAPI) e o painel (site estático).
+# No Render: New > Blueprint > escolha este repositório.
+# Se o Render der outro endereço aos serviços (nome já usado), ajuste as
+# variáveis com URL abaixo no painel do Render e faça um novo deploy.
+services:
+  - type: web
+    name: canario-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: fastapi run --port $PORT
+    healthCheckPath: /saude
+    envVars:
+      # SQLite no disco do serviço; o seed recria a organização da demo ao subir.
+      - key: SEED_DEMO
+        value: "true"
+      # Links-isca apontam para a própria API (rota /c/{token}).
+      - key: DOMINIO_ISCA
+        value: canario-api.onrender.com
+      - key: CORS_ORIGINS
+        value: '["https://canario-ui.onrender.com"]'
+      # Segredo do header X-Canario-Segredo: o Render gera um valor aleatório.
+      - key: WEBHOOK_SEGREDO
+        generateValue: true
+      # Chave da API da Anthropic: o Render pede o valor ao criar (nunca no git).
+      - key: LLM_API_KEY
+        sync: false
+
+  - type: web
+    name: canario-ui
+    runtime: static
+    rootDir: frontend/canario-ui
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Lida no build: mudou a URL da API, faça um novo deploy do site.
+      - key: VITE_API_URL
+        value: https://canario-api.onrender.com

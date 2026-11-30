@@ -9,7 +9,7 @@ import { useIncidentes } from './hooks/useIncidentes'
 import { rotuloDestino } from './rotulos'
 import './App.css'
 
-const MENSAGEM_SEM_BACKEND = 'backend indisponível. O FastAPI está rodando na porta 8000?'
+const MENSAGEM_SEM_BACKEND = 'conectando ao servidor... (pode levar até 1 min se ele estava dormindo)'
 
 function App() {
   const { incidentes, conexao, atualizar } = useIncidentes()
@@ -29,13 +29,28 @@ function App() {
   const organizacaoId = escolhaOrg ?? organizacoes[0]?.id ?? null
 
   useEffect(() => {
-    api
-      .listarOrganizacoes()
-      .then((orgs) => {
-        setOrganizacoes(orgs)
-        if (orgs.length === 0) setErro('nenhuma organização. Rode "python -m app.seed" no backend.')
-      })
-      .catch(() => setErro(MENSAGEM_SEM_BACKEND))
+    // No plano grátis o backend "dorme" e leva ~1 min para acordar:
+    // tenta de novo a cada 3 s em vez de desistir.
+    let cancelado = false
+    let espera: ReturnType<typeof setTimeout>
+    const carregar = () =>
+      api
+        .listarOrganizacoes()
+        .then((orgs) => {
+          if (cancelado) return
+          setOrganizacoes(orgs)
+          setErro(orgs.length === 0 ? 'nenhuma organização. Rode "python -m app.seed" no backend.' : null)
+        })
+        .catch(() => {
+          if (cancelado) return
+          setErro(MENSAGEM_SEM_BACKEND)
+          espera = setTimeout(carregar, 3000)
+        })
+    carregar()
+    return () => {
+      cancelado = true
+      clearTimeout(espera)
+    }
   }, [])
 
   // Recarrega quando muda a organização, quando plantamos/criamos algo

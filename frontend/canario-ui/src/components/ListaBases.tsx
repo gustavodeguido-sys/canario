@@ -100,8 +100,27 @@ function CardBase({ posicao, base, canarios, onPlantar }: CardBaseProps) {
               <span className={c.status === 'DISPARADO' ? 'cor-vermelho' : 'cor-verde'}>●</span>{' '}
               <span>{c.nome_ficticio}</span>
               <span className="texto-suave"> · {c.email}</span>
+              {c.status === 'ATIVO' && (
+                <>
+                  {' · '}
+                  <a
+                    className="link-isca"
+                    href={c.url_isca}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Abre o link-isca como um golpista faria e dispara um incidente"
+                  >
+                    simular golpista ↗
+                  </a>
+                </>
+              )}
             </li>
           ))}
+          {canarios.length > 0 && (
+            <li className="texto-suave">
+              &gt; abrir um link-isca dispara um incidente de confiança MÉDIA.
+            </li>
+          )}
         </ul>
       )}
     </div>

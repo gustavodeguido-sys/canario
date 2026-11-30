@@ -87,6 +87,10 @@ export function DetalheIncidente({ incidente, onAtualizado }: Props) {
     ? `${rotuloEvento(primeiroEvento.tipo)} · ${formatarDataHora(primeiroEvento.recebido_em)}`
     : `${eventoPelaConfianca(incidente.confianca)} · ${formatarDataHora(incidente.janela_fim)}`
   const analisado = incidente.tipo_golpe !== null
+  // A IA lê a mensagem do golpista: só existe quando o canário recebeu e-mail.
+  const temEmail = detalhe
+    ? detalhe.eventos.some((e) => e.tipo === 'email')
+    : incidente.confianca === 'ALTA'
 
   return (
     <section className={`painel detalhe ${classeConfianca[incidente.confianca]}`}>
@@ -120,6 +124,14 @@ export function DetalheIncidente({ incidente, onAtualizado }: Props) {
 
       {analisado ? (
         <AnaliseConcluida incidente={incidente} />
+      ) : !temEmail ? (
+        <>
+          <h2 className="secao-titulo">04 / RESPOSTA ASSISTIDA POR IA</h2>
+          <p className="texto-suave texto-log">
+            Este canário teve o link-isca aberto, mas ainda não recebeu e-mail. Quando o golpista
+            escrever, a IA poderá classificar o golpe e preparar os avisos.
+          </p>
+        </>
       ) : (
         <>
           <h2 className="secao-titulo">04 / RESPOSTA ASSISTIDA POR IA</h2>
