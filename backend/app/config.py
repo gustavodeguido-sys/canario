@@ -9,5 +9,6 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_modelo: str = "claude-opus-5-5"
     cors_origins: list[str] = ["http://localhost:5173"]
+    seed_demo: bool = False
 
 settings = Settings()
