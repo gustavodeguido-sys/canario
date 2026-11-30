@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models
 from .config import settings
 from .db import criar_tabelas
-from .rotas import bases, incidentes, webhooks
+from .rotas import bases, incidentes, isca, organizacoes, webhooks
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,9 +22,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(organizacoes.router)
 app.include_router(bases.router)
 app.include_router(incidentes.router)
 app.include_router(webhooks.router)
+app.include_router(isca.router)
 
 @app.get("/saude", tags=["infra"])
 def saude():
